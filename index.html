@@ -275,7 +275,7 @@
       <div class="badge"><small>TIME</small><span id="timeText">60</span></div>
     </div>
     <div class="crosshair"></div>
-    <div id="tip" class="center-tip">抓到全部小音怪！</div>
+    <div id="tip" class="center-tip">Catch all the Sprookies!</div>
   </div>
 
   <div class="controls" id="controls">
@@ -287,13 +287,13 @@
   <div class="start-card" id="startCard">
     <div class="panel">
       <h1>Sprooki Chase</h1>
-      <p class="subtitle">手機 3D 捉迷藏原型。抓完所有會逃跑的小音怪，下一關會更快、更大、更難。</p>
-      <button class="play-btn" id="playBtn">開始抓！</button>
+      <p class="subtitle">A kid-friendly 3D chase game. Catch every runaway Sprooki. Each level gets faster, bigger, and harder.</p>
+      <button class="play-btn" id="playBtn">START CHASE!</button>
       <div class="instructions">
-        <div>🕹 左邊 MOVE：移動角色</div>
-        <div>👀 右邊區域滑動：改變視角</div>
-        <div>⚡ 按住 RUN：加速跑</div>
-        <div>🔥 靠近小音怪時會提示，走近就能抓到</div>
+        <div>🕹 MOVE stick: walk around</div>
+        <div>👀 Slide on the right: look around</div>
+        <div>⚡ Hold RUN: go faster</div>
+        <div>🔥 Get close to a Sprooki to catch it</div>
       </div>
     </div>
   </div>
@@ -512,7 +512,7 @@
       const count = 2 + n;
       for (let i = 0; i < count; i++) sprunkis.push(makeSprunki(i));
       updateHud();
-      flash(`第 ${level} 關：抓到 ${count} 隻小音怪！`);
+      flash(`Level ${level}: catch ${count} Sprookies!`);
     }
 
     function updateHud() {
@@ -593,7 +593,7 @@
         if (dist < 1.25) {
           s.caught = true;
           s.group.visible = false;
-          flash('抓到了！🎵');
+          flash('Caught one! 🎵');
           continue;
         }
 
@@ -614,7 +614,7 @@
         s.group.position.y = Math.abs(Math.sin(performance.now() * .009 + s.wobble)) * .12;
       }
 
-      if (nearest < 4 && remaining > 0) flash('🔥 很近！牠在附近！', 450);
+      if (nearest < 4 && remaining > 0) flash('🔥 Very close! A Sprooki is nearby!', 450);
 
       const left = sprunkis.filter(s => !s.caught).length;
       if (left === 0) {
@@ -627,8 +627,8 @@
     function gameOver() {
       playing = false;
       startCard.classList.remove('hidden');
-      playBtn.textContent = `再試一次（到第 ${level} 關）`;
-      flash('時間到！再跑快一點！', 2000);
+      playBtn.textContent = `TRY AGAIN — YOU REACHED LEVEL ${level}`;
+      flash('Time is up! Run faster next time!', 2000);
       level = 1;
     }
 
@@ -669,6 +669,7 @@
     }
 
     document.addEventListener('touchstart', e => {
+      if (!startCard.classList.contains('hidden')) return;
       e.preventDefault();
       for (const t of e.changedTouches) {
         const target = document.elementFromPoint(t.clientX, t.clientY);
@@ -685,6 +686,7 @@
     }, { passive: false });
 
     document.addEventListener('touchmove', e => {
+      if (!startCard.classList.contains('hidden')) return;
       e.preventDefault();
       for (const t of e.changedTouches) {
         if (t.identifier === input.moveId) setStickFromPoint(t.clientX, t.clientY);
@@ -707,6 +709,7 @@
     }, { passive: false });
 
     document.addEventListener('touchend', e => {
+      if (!startCard.classList.contains('hidden')) return;
       e.preventDefault();
       for (const t of e.changedTouches) {
         if (t.identifier === input.moveId) resetStick();
@@ -745,13 +748,21 @@
       renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     });
 
-    playBtn.addEventListener('click', () => {
+    function startGame() {
+      if (startCard.classList.contains('hidden') && playing) return;
       startCard.classList.add('hidden');
-      playBtn.textContent = '開始抓！';
+      playBtn.textContent = 'START CHASE!';
       level = 1;
       setupLevel(level);
       playing = true;
       last = performance.now();
+    }
+
+    playBtn.addEventListener('click', startGame);
+    playBtn.addEventListener('pointerup', e => {
+      e.preventDefault();
+      e.stopPropagation();
+      startGame();
     });
 
     addGround();
