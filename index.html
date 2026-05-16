@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Sprooki Chase Prototype</title>
+  <style>
+    :root {
+      --ink: #22151d;
+      --cream: #fff2cf;
+      --sun: #ffcf4a;
+      --coral: #ff5c50;
+      --mint: #6be6a6;
+      --cyan: #5dd7ff;
+      --violet: #7d5cff;
+      --shadow: rgba(18, 10, 20, .35);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      touch-action: none;
+      background: #15111d;
+      color: var(--cream);
+      font-family: "Trebuchet MS", "Noto Sans TC", sans-serif;
+    }
+
+    #game { position: fixed; inset: 0; }
+
+    .hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .topbar {
+      position: absolute;
+      top: max(12px, env(safe-area-inset-top));
+      left: 12px;
+      right: 12px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .badge, .panel {
+      border: 3px solid rgba(255,255,255,.45);
+      background: linear-gradient(135deg, rgba(34,21,29,.9), rgba(73,43,62,.76));
+      box-shadow: 0 12px 30px var(--shadow), inset 0 0 0 1px rgba(255,255,255,.15);
+      border-radius: 18px;
+      backdrop-filter: blur(8px);
+    }
+
+    .badge {
+      padding: 9px 12px;
+      font-weight: 900;
+      line-height: 1.15;
+      text-shadow: 0 2px 0 rgba(0,0,0,.3);
+    }
+
+    .badge small {
+      display: block;
+      opacity: .78;
+      font-size: 11px;
+      letter-spacing: .08em;
+    }
+
+    .center-tip {
+      position: absolute;
+      top: 18%;
+      left: 50%;
+      transform: translateX(-50%);
+      min-width: min(86vw, 460px);
+      text-align: center;
+      padding: 14px 18px;
+      font-size: 18px;
+      font-weight: 900;
+      border-radius: 22px;
+      background: rgba(34,21,29,.7);
+      border: 2px solid rgba(255,255,255,.25);
+      box-shadow: 0 12px 28px rgba(0,0,0,.28);
+      opacity: 0;
+      transition: opacity .25s, transform .25s;
+    }
+    .center-tip.show { opacity: 1; transform: translate(-50%, -4px); }
+
+    .crosshair {
+      position: absolute;
+      left: 50%; top: 50%;
+      width: 28px; height: 28px;
+      transform: translate(-50%, -50%);
+      border: 3px solid rgba(255,255,255,.68);
+      border-radius: 50%;
+      box-shadow: 0 0 18px rgba(255,207,74,.5);
+    }
+    .crosshair::before, .crosshair::after {
+      content: "";
+      position: absolute;
+      background: rgba(255,255,255,.75);
+      border-radius: 99px;
+    }
+    .crosshair::before { width: 3px; height: 12px; left: 50%; top: -9px; transform: translateX(-50%); }
+    .crosshair::after { height: 3px; width: 12px; left: -9px; top: 50%; transform: translateY(-50%); }
+
+    .controls {
+      pointer-events: auto;
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+    }
+
+    .joystick {
+      position: absolute;
+      left: 28px;
+      bottom: max(28px, env(safe-area-inset-bottom));
+      width: 142px;
+      height: 142px;
+      border-radius: 50%;
+      border: 4px solid rgba(255,255,255,.42);
+      background: radial-gradient(circle, rgba(255,242,207,.18), rgba(34,21,29,.42));
+      box-shadow: 0 14px 34px rgba(0,0,0,.3), inset 0 0 22px rgba(255,255,255,.12);
+      display: grid;
+      place-items: center;
+    }
+
+    .joystick .label, .look-label {
+      position: absolute;
+      bottom: -24px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-weight: 900;
+      font-size: 12px;
+      letter-spacing: .12em;
+      color: rgba(255,242,207,.9);
+      text-shadow: 0 2px 4px #000;
+      white-space: nowrap;
+    }
+
+    .stick {
+      width: 62px;
+      height: 62px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--sun), var(--coral));
+      border: 4px solid rgba(255,255,255,.75);
+      box-shadow: 0 10px 20px rgba(0,0,0,.32), inset 0 -8px 0 rgba(0,0,0,.12);
+      transform: translate(0px, 0px);
+    }
+
+    .look-zone {
+      position: absolute;
+      right: 18px;
+      bottom: max(28px, env(safe-area-inset-bottom));
+      width: min(46vw, 260px);
+      height: 170px;
+      border-radius: 28px;
+      border: 3px dashed rgba(255,255,255,.35);
+      background: linear-gradient(135deg, rgba(93,215,255,.12), rgba(125,92,255,.08));
+      box-shadow: inset 0 0 30px rgba(255,255,255,.06);
+    }
+    .look-zone::before {
+      content: "↔";
+      position: absolute;
+      left: 50%; top: 44%;
+      transform: translate(-50%, -50%);
+      font-size: 36px;
+      font-weight: 900;
+      opacity: .45;
+    }
+
+    .run-btn {
+      position: absolute;
+      right: 26px;
+      bottom: calc(max(28px, env(safe-area-inset-bottom)) + 188px);
+      width: 86px;
+      height: 86px;
+      border-radius: 50%;
+      border: 4px solid rgba(255,255,255,.68);
+      background: linear-gradient(135deg, var(--mint), var(--cyan));
+      color: #13303b;
+      font-size: 18px;
+      font-weight: 1000;
+      box-shadow: 0 12px 26px rgba(0,0,0,.34), inset 0 -9px 0 rgba(0,0,0,.13);
+      display: grid;
+      place-items: center;
+      user-select: none;
+    }
+    .run-btn.active { transform: translateY(3px) scale(.97); filter: brightness(1.15); }
+
+    .start-card {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: grid;
+      place-items: center;
+      padding: 22px;
+      background:
+        radial-gradient(circle at 20% 18%, rgba(255,207,74,.28), transparent 30%),
+        radial-gradient(circle at 82% 22%, rgba(93,215,255,.24), transparent 34%),
+        radial-gradient(circle at 50% 90%, rgba(255,92,80,.22), transparent 36%),
+        rgba(16, 11, 20, .82);
+      backdrop-filter: blur(10px);
+    }
+
+    .start-card.hidden { display: none; }
+
+    .panel {
+      width: min(560px, 94vw);
+      padding: 24px;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+    }
+    .panel::before {
+      content: "";
+      position: absolute;
+      inset: -60px;
+      background: repeating-conic-gradient(from 10deg, rgba(255,207,74,.11) 0 8deg, transparent 8deg 20deg);
+      animation: spin 18s linear infinite;
+      pointer-events: none;
+    }
+    .panel > * { position: relative; }
+    @keyframes spin { to { transform: rotate(1turn); } }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: clamp(34px, 10vw, 66px);
+      line-height: .9;
+      letter-spacing: -.05em;
+      text-transform: uppercase;
+      color: var(--sun);
+      text-shadow: 0 5px 0 var(--coral), 0 18px 30px rgba(0,0,0,.36);
+    }
+    .subtitle { margin: 0 auto 18px; max-width: 420px; color: rgba(255,242,207,.9); font-weight: 800; }
+
+    .play-btn {
+      pointer-events: auto;
+      border: 0;
+      border-radius: 999px;
+      padding: 15px 26px;
+      font-size: 20px;
+      font-weight: 1000;
+      color: var(--ink);
+      background: linear-gradient(135deg, var(--sun), #fff08b);
+      box-shadow: 0 12px 0 #a43b3c, 0 22px 30px rgba(0,0,0,.38);
+    }
+    .play-btn:active { transform: translateY(5px); box-shadow: 0 7px 0 #a43b3c, 0 14px 24px rgba(0,0,0,.32); }
+
+    .instructions {
+      margin: 18px auto 0;
+      text-align: left;
+      display: grid;
+      gap: 8px;
+      max-width: 420px;
+      font-weight: 800;
+      color: rgba(255,242,207,.88);
+    }
+
+    @media (min-width: 900px) {
+      .look-zone { width: 320px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game"></div>
+
+  <div class="hud">
+    <div class="topbar">
+      <div class="badge"><small>LEVEL</small><span id="levelText">1</span></div>
+      <div class="badge"><small>SPROOKIES LEFT</small><span id="leftText">3</span></div>
+      <div class="badge"><small>TIME</small><span id="timeText">60</span></div>
+    </div>
+    <div class="crosshair"></div>
+    <div id="tip" class="center-tip">抓到全部小音怪！</div>
+  </div>
+
+  <div class="controls" id="controls">
+    <div class="joystick" id="moveJoy"><div class="stick" id="moveStick"></div><div class="label">MOVE</div></div>
+    <div class="run-btn" id="runBtn">RUN</div>
+    <div class="look-zone" id="lookZone"><div class="look-label">SLIDE TO LOOK</div></div>
+  </div>
+
+  <div class="start-card" id="startCard">
+    <div class="panel">
+      <h1>Sprooki Chase</h1>
+      <p class="subtitle">手機 3D 捉迷藏原型。抓完所有會逃跑的小音怪，下一關會更快、更大、更難。</p>
+      <button class="play-btn" id="playBtn">開始抓！</button>
+      <div class="instructions">
+        <div>🕹 左邊 MOVE：移動角色</div>
+        <div>👀 右邊區域滑動：改變視角</div>
+        <div>⚡ 按住 RUN：加速跑</div>
+        <div>🔥 靠近小音怪時會提示，走近就能抓到</div>
+      </div>
+    </div>
+  </div>
+
+  <script type="importmap">
+    { "imports": { "three": "https://unpkg.com/three@0.164.1/build/three.module.js" } }
+  </script>
+  <script type="module">
+    import * as THREE from 'three';
+
+    const gameEl = document.getElementById('game');
+    const levelText = document.getElementById('levelText');
+    const leftText = document.getElementById('leftText');
+    const timeText = document.getElementById('timeText');
+    const tip = document.getElementById('tip');
+    const startCard = document.getElementById('startCard');
+    const playBtn = document.getElementById('playBtn');
+    const moveJoy = document.getElementById('moveJoy');
+    const moveStick = document.getElementById('moveStick');
+    const lookZone = document.getElementById('lookZone');
+    const runBtn = document.getElementById('runBtn');
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x82d7ff);
+    scene.fog = new THREE.Fog(0x82d7ff, 24, 80);
+
+    const camera = new THREE.PerspectiveCamera(74, innerWidth / innerHeight, 0.1, 120);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    gameEl.appendChild(renderer.domElement);
+
+    const hemi = new THREE.HemisphereLight(0xfff4c2, 0x39405b, 1.35);
+    scene.add(hemi);
+    const sun = new THREE.DirectionalLight(0xffe49a, 2.1);
+    sun.position.set(-8, 15, 6);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    scene.add(sun);
+
+    const player = {
+      pos: new THREE.Vector3(0, 1.55, 8),
+      yaw: Math.PI,
+      pitch: 0,
+      radius: .42,
+      stamina: 1
+    };
+
+    const input = {
+      moveId: null,
+      lookId: null,
+      move: new THREE.Vector2(0, 0),
+      run: false,
+      keys: new Set()
+    };
+
+    let level = 1;
+    let timeLeft = 60;
+    let playing = false;
+    let last = performance.now();
+    let sprunkis = [];
+    let obstacles = [];
+    let pickups = [];
+    let worldSize = 18;
+    let timerAccumulator = 0;
+
+    const materials = {
+      grass: new THREE.MeshStandardMaterial({ color: 0x77cf72, roughness: .92 }),
+      path: new THREE.MeshStandardMaterial({ color: 0xffd87a, roughness: .95 }),
+      trunk: new THREE.MeshStandardMaterial({ color: 0x704629, roughness: .9 }),
+      leaf: new THREE.MeshStandardMaterial({ color: 0x2fbf69, roughness: .85 }),
+      wall: new THREE.MeshStandardMaterial({ color: 0xff8d69, roughness: .75 }),
+      player: new THREE.MeshStandardMaterial({ color: 0x5dd7ff, roughness: .55 })
+    };
+
+    function makeBlobMaterial(i) {
+      const colors = [0xffcf4a, 0xff5c50, 0x7d5cff, 0x6be6a6, 0xff8ad8, 0x5dd7ff];
+      return new THREE.MeshStandardMaterial({ color: colors[i % colors.length], roughness: .55, metalness: .02 });
+    }
+
+    function clearWorld() {
+      for (const obj of [...obstacles, ...sprunkis.map(s => s.group), ...pickups]) scene.remove(obj);
+      obstacles = [];
+      sprunkis = [];
+      pickups = [];
+    }
+
+    function addGround() {
+      const old = scene.getObjectByName('ground');
+      if (old) scene.remove(old);
+      const ground = new THREE.Mesh(new THREE.PlaneGeometry(180, 180, 40, 40), materials.grass);
+      ground.name = 'ground';
+      ground.rotation.x = -Math.PI / 2;
+      ground.receiveShadow = true;
+      scene.add(ground);
+
+      const path = new THREE.Mesh(new THREE.PlaneGeometry(8, 180), materials.path);
+      path.name = 'ground';
+      path.rotation.x = -Math.PI / 2;
+      path.position.y = .015;
+      path.receiveShadow = true;
+      scene.add(path);
+    }
+
+    function makeTree(x, z, scale = 1) {
+      const group = new THREE.Group();
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.22 * scale, .28 * scale, 1.8 * scale, 8), materials.trunk);
+      trunk.position.y = .9 * scale;
+      trunk.castShadow = true;
+      group.add(trunk);
+      const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(.95 * scale, 0), materials.leaf);
+      crown.position.y = 2.05 * scale;
+      crown.castShadow = true;
+      group.add(crown);
+      group.position.set(x, 0, z);
+      group.userData.radius = 1.0 * scale;
+      scene.add(group);
+      obstacles.push(group);
+    }
+
+    function makeBlock(x, z, w, d, color = 0xff8d69) {
+      const mat = new THREE.MeshStandardMaterial({ color, roughness: .78 });
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, 2.2, d), mat);
+      mesh.position.set(x, 1.1, z);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.userData.radius = Math.max(w, d) * .52;
+      scene.add(mesh);
+      obstacles.push(mesh);
+    }
+
+    function addBoundary(size) {
+      const h = 1.25;
+      const t = .65;
+      makeBlock(0, -size, size * 2 + t, t, 0x424266);
+      makeBlock(0, size, size * 2 + t, t, 0x424266);
+      makeBlock(-size, 0, t, size * 2 + t, 0x424266);
+      makeBlock(size, 0, t, size * 2 + t, 0x424266);
+      for (const o of obstacles.slice(-4)) o.scale.y = h / 2.2;
+    }
+
+    function randomFreePoint(margin = 3) {
+      for (let i = 0; i < 120; i++) {
+        const x = THREE.MathUtils.randFloatSpread(worldSize * 1.7);
+        const z = THREE.MathUtils.randFloatSpread(worldSize * 1.7);
+        if (Math.abs(x) > worldSize - margin || Math.abs(z) > worldSize - margin) continue;
+        const p = new THREE.Vector3(x, 0, z);
+        if (p.distanceTo(new THREE.Vector3(player.pos.x, 0, player.pos.z)) < 5) continue;
+        if (!collidesXZ(p, .8)) return p;
+      }
+      return new THREE.Vector3(0, 0, -4);
+    }
+
+    function makeSprunki(index) {
+      const group = new THREE.Group();
+      const mat = makeBlobMaterial(index);
+      const body = new THREE.Mesh(new THREE.SphereGeometry(.55, 18, 14), mat);
+      body.scale.set(1, 1.15, .9);
+      body.position.y = .72;
+      body.castShadow = true;
+      group.add(body);
+
+      const eyeMat = new THREE.MeshBasicMaterial({ color: 0x16111a });
+      const eyeA = new THREE.Mesh(new THREE.SphereGeometry(.08, 10, 8), eyeMat);
+      const eyeB = eyeA.clone();
+      eyeA.position.set(-.18, .86, -.47);
+      eyeB.position.set(.18, .86, -.47);
+      group.add(eyeA, eyeB);
+
+      const hornMat = new THREE.MeshStandardMaterial({ color: 0xfff2cf, roughness: .6 });
+      const hornA = new THREE.Mesh(new THREE.ConeGeometry(.12, .38, 10), hornMat);
+      const hornB = hornA.clone();
+      hornA.position.set(-.28, 1.34, 0);
+      hornB.position.set(.28, 1.34, 0);
+      hornA.rotation.z = .25;
+      hornB.rotation.z = -.25;
+      group.add(hornA, hornB);
+
+      const p = randomFreePoint();
+      group.position.set(p.x, 0, p.z);
+      scene.add(group);
+
+      return {
+        group,
+        vel: new THREE.Vector3(),
+        speed: 2.1 + level * .28 + Math.random() * .6,
+        wobble: Math.random() * 10,
+        caught: false
+      };
+    }
+
+    function setupLevel(n) {
+      clearWorld();
+      addGround();
+      worldSize = 18 + n * 4;
+      player.pos.set(0, 1.55, Math.min(8, worldSize - 6));
+      player.yaw = Math.PI;
+      player.pitch = 0;
+      timeLeft = Math.max(35, 70 - n * 4);
+      timerAccumulator = 0;
+
+      addBoundary(worldSize);
+      const treeCount = 12 + n * 4;
+      const blockCount = 4 + n * 2;
+      for (let i = 0; i < treeCount; i++) {
+        const p = randomFreePoint(2.5);
+        makeTree(p.x, p.z, THREE.MathUtils.randFloat(.75, 1.35));
+      }
+      for (let i = 0; i < blockCount; i++) {
+        const p = randomFreePoint(3);
+        makeBlock(p.x, p.z, THREE.MathUtils.randFloat(1.8, 4.2), THREE.MathUtils.randFloat(1.2, 3.5), i % 2 ? 0xff8d69 : 0x7d5cff);
+      }
+
+      const count = 2 + n;
+      for (let i = 0; i < count; i++) sprunkis.push(makeSprunki(i));
+      updateHud();
+      flash(`第 ${level} 關：抓到 ${count} 隻小音怪！`);
+    }
+
+    function updateHud() {
+      levelText.textContent = level;
+      leftText.textContent = sprunkis.filter(s => !s.caught).length;
+      timeText.textContent = Math.ceil(timeLeft);
+    }
+
+    function flash(text, ms = 1500) {
+      tip.textContent = text;
+      tip.classList.add('show');
+      clearTimeout(flash.t);
+      flash.t = setTimeout(() => tip.classList.remove('show'), ms);
+    }
+
+    function collidesXZ(pos, radius) {
+      if (Math.abs(pos.x) > worldSize - radius || Math.abs(pos.z) > worldSize - radius) return true;
+      for (const o of obstacles) {
+        const r = (o.userData.radius || 1) + radius;
+        const dx = pos.x - o.position.x;
+        const dz = pos.z - o.position.z;
+        if (dx * dx + dz * dz < r * r) return true;
+      }
+      return false;
+    }
+
+    function tryMove(entityPos, delta, radius) {
+      const next = entityPos.clone().add(delta);
+      const test = new THREE.Vector3(next.x, 0, next.z);
+      if (!collidesXZ(test, radius)) {
+        entityPos.x = next.x; entityPos.z = next.z;
+        return true;
+      }
+      const xOnly = entityPos.clone().add(new THREE.Vector3(delta.x, 0, 0));
+      if (!collidesXZ(new THREE.Vector3(xOnly.x, 0, xOnly.z), radius)) entityPos.x = xOnly.x;
+      const zOnly = entityPos.clone().add(new THREE.Vector3(0, 0, delta.z));
+      if (!collidesXZ(new THREE.Vector3(zOnly.x, 0, zOnly.z), radius)) entityPos.z = zOnly.z;
+      return false;
+    }
+
+    function updatePlayer(dt) {
+      const keyForward = (input.keys.has('KeyW') || input.keys.has('ArrowUp') ? 1 : 0) - (input.keys.has('KeyS') || input.keys.has('ArrowDown') ? 1 : 0);
+      const keyRight = (input.keys.has('KeyD') || input.keys.has('ArrowRight') ? 1 : 0) - (input.keys.has('KeyA') || input.keys.has('ArrowLeft') ? 1 : 0);
+      let mx = input.move.x || keyRight;
+      let my = input.move.y || keyForward;
+      const len = Math.hypot(mx, my);
+      if (len > 1) { mx /= len; my /= len; }
+
+      const forward = new THREE.Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw));
+      const right = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
+      const running = input.run || input.keys.has('ShiftLeft') || input.keys.has('ShiftRight');
+      const speed = running ? 6.2 : 3.5;
+      const delta = forward.multiplyScalar(my * speed * dt).add(right.multiplyScalar(mx * speed * dt));
+      tryMove(player.pos, delta, player.radius);
+
+      camera.position.copy(player.pos);
+      const look = new THREE.Vector3(
+        Math.sin(player.yaw) * Math.cos(player.pitch),
+        Math.sin(player.pitch),
+        Math.cos(player.yaw) * Math.cos(player.pitch)
+      );
+      camera.lookAt(player.pos.clone().add(look));
+    }
+
+    function updateSprunkis(dt) {
+      const p2 = new THREE.Vector3(player.pos.x, 0, player.pos.z);
+      let nearest = Infinity;
+      let remaining = 0;
+
+      for (const s of sprunkis) {
+        if (s.caught) continue;
+        remaining++;
+        const pos = s.group.position;
+        const toPlayer = new THREE.Vector3(pos.x - p2.x, 0, pos.z - p2.z);
+        const dist = toPlayer.length();
+        nearest = Math.min(nearest, dist);
+
+        if (dist < 1.25) {
+          s.caught = true;
+          s.group.visible = false;
+          flash('抓到了！🎵');
+          continue;
+        }
+
+        let dir;
+        if (dist < 10 + level * 1.5) {
+          dir = toPlayer.normalize();
+        } else {
+          s.wobble += dt;
+          dir = new THREE.Vector3(Math.sin(s.wobble * .9 + pos.z), 0, Math.cos(s.wobble * .7 + pos.x)).normalize();
+        }
+
+        const zig = new THREE.Vector3(-dir.z, 0, dir.x).multiplyScalar(Math.sin(performance.now() * .004 + s.wobble) * .45);
+        const move = dir.add(zig).normalize().multiplyScalar(s.speed * dt);
+        const moved = tryMove(pos, move, .55);
+        if (!moved) s.wobble += 2.6;
+
+        s.group.rotation.y = Math.atan2(move.x, move.z);
+        s.group.position.y = Math.abs(Math.sin(performance.now() * .009 + s.wobble)) * .12;
+      }
+
+      if (nearest < 4 && remaining > 0) flash('🔥 很近！牠在附近！', 450);
+
+      const left = sprunkis.filter(s => !s.caught).length;
+      if (left === 0) {
+        level += 1;
+        setupLevel(level);
+      }
+      updateHud();
+    }
+
+    function gameOver() {
+      playing = false;
+      startCard.classList.remove('hidden');
+      playBtn.textContent = `再試一次（到第 ${level} 關）`;
+      flash('時間到！再跑快一點！', 2000);
+      level = 1;
+    }
+
+    function loop(now) {
+      const dt = Math.min((now - last) / 1000, .05);
+      last = now;
+      if (playing) {
+        updatePlayer(dt);
+        updateSprunkis(dt);
+        timeLeft -= dt;
+        if (timeLeft <= 0) gameOver();
+      }
+      renderer.render(scene, camera);
+      requestAnimationFrame(loop);
+    }
+
+    function pointerPos(touchOrMouse) {
+      return { x: touchOrMouse.clientX, y: touchOrMouse.clientY };
+    }
+
+    function setStickFromPoint(x, y) {
+      const r = moveJoy.getBoundingClientRect();
+      const cx = r.left + r.width / 2;
+      const cy = r.top + r.height / 2;
+      let dx = x - cx;
+      let dy = y - cy;
+      const max = r.width * .32;
+      const len = Math.hypot(dx, dy);
+      if (len > max) { dx = dx / len * max; dy = dy / len * max; }
+      moveStick.style.transform = `translate(${dx}px, ${dy}px)`;
+      input.move.set(dx / max, -dy / max);
+    }
+
+    function resetStick() {
+      moveStick.style.transform = 'translate(0px, 0px)';
+      input.move.set(0, 0);
+      input.moveId = null;
+    }
+
+    document.addEventListener('touchstart', e => {
+      e.preventDefault();
+      for (const t of e.changedTouches) {
+        const target = document.elementFromPoint(t.clientX, t.clientY);
+        if (moveJoy.contains(target) && input.moveId === null) {
+          input.moveId = t.identifier;
+          setStickFromPoint(t.clientX, t.clientY);
+        } else if (lookZone.contains(target) && input.lookId === null) {
+          input.lookId = t.identifier;
+        } else if (runBtn.contains(target)) {
+          input.run = true;
+          runBtn.classList.add('active');
+        }
+      }
+    }, { passive: false });
+
+    document.addEventListener('touchmove', e => {
+      e.preventDefault();
+      for (const t of e.changedTouches) {
+        if (t.identifier === input.moveId) setStickFromPoint(t.clientX, t.clientY);
+        if (t.identifier === input.lookId) {
+          player.yaw -= t.movementX ? t.movementX * .004 : 0;
+        }
+      }
+      // Safari/Chrome touch events do not expose movementX reliably, calculate manually.
+      for (const t of e.touches) {
+        if (t.identifier === input.lookId) {
+          if (input.lastLook) {
+            const dx = t.clientX - input.lastLook.x;
+            const dy = t.clientY - input.lastLook.y;
+            player.yaw -= dx * .006;
+            player.pitch = THREE.MathUtils.clamp(player.pitch - dy * .0045, -0.78, 0.78);
+          }
+          input.lastLook = { x: t.clientX, y: t.clientY };
+        }
+      }
+    }, { passive: false });
+
+    document.addEventListener('touchend', e => {
+      e.preventDefault();
+      for (const t of e.changedTouches) {
+        if (t.identifier === input.moveId) resetStick();
+        if (t.identifier === input.lookId) { input.lookId = null; input.lastLook = null; }
+      }
+      if (![...e.touches].some(t => document.elementFromPoint(t.clientX, t.clientY) === runBtn)) {
+        input.run = false;
+        runBtn.classList.remove('active');
+      }
+    }, { passive: false });
+
+    // Desktop fallback for quick testing.
+    let draggingLook = false;
+    let lastMouse = null;
+    moveJoy.addEventListener('pointerdown', e => { input.moveId = 'mouse'; setStickFromPoint(e.clientX, e.clientY); moveJoy.setPointerCapture(e.pointerId); });
+    moveJoy.addEventListener('pointermove', e => { if (input.moveId === 'mouse') setStickFromPoint(e.clientX, e.clientY); });
+    moveJoy.addEventListener('pointerup', resetStick);
+    lookZone.addEventListener('pointerdown', e => { draggingLook = true; lastMouse = pointerPos(e); lookZone.setPointerCapture(e.pointerId); });
+    lookZone.addEventListener('pointermove', e => {
+      if (!draggingLook || !lastMouse) return;
+      const p = pointerPos(e);
+      player.yaw -= (p.x - lastMouse.x) * .006;
+      player.pitch = THREE.MathUtils.clamp(player.pitch - (p.y - lastMouse.y) * .0045, -0.78, 0.78);
+      lastMouse = p;
+    });
+    lookZone.addEventListener('pointerup', () => { draggingLook = false; lastMouse = null; });
+    runBtn.addEventListener('pointerdown', () => { input.run = true; runBtn.classList.add('active'); });
+    runBtn.addEventListener('pointerup', () => { input.run = false; runBtn.classList.remove('active'); });
+
+    addEventListener('keydown', e => input.keys.add(e.code));
+    addEventListener('keyup', e => input.keys.delete(e.code));
+    addEventListener('resize', () => {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+      renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    });
+
+    playBtn.addEventListener('click', () => {
+      startCard.classList.add('hidden');
+      playBtn.textContent = '開始抓！';
+      level = 1;
+      setupLevel(level);
+      playing = true;
+      last = performance.now();
+    });
+
+    addGround();
+    setupLevel(1);
+    playing = false;
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
