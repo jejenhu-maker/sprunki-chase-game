@@ -411,7 +411,7 @@
       crown.castShadow = true;
       group.add(crown);
       group.position.set(x, 0, z);
-      group.userData.radius = 1.0 * scale;
+      group.userData.collider = { type: 'circle', radius: 1.0 * scale };
       scene.add(group);
       obstacles.push(group);
     }
@@ -422,7 +422,7 @@
       mesh.position.set(x, 1.1, z);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
-      mesh.userData.radius = Math.max(w, d) * .52;
+      mesh.userData.collider = { type: 'box', halfW: w / 2, halfD: d / 2 };
       scene.add(mesh);
       obstacles.push(mesh);
     }
@@ -531,9 +531,18 @@
     function collidesXZ(pos, radius) {
       if (Math.abs(pos.x) > worldSize - radius || Math.abs(pos.z) > worldSize - radius) return true;
       for (const o of obstacles) {
-        const r = (o.userData.radius || 1) + radius;
+        const collider = o.userData.collider || { type: 'circle', radius: o.userData.radius || 1 };
         const dx = pos.x - o.position.x;
         const dz = pos.z - o.position.z;
+
+        if (collider.type === 'box') {
+          const outsideX = Math.max(Math.abs(dx) - collider.halfW, 0);
+          const outsideZ = Math.max(Math.abs(dz) - collider.halfD, 0);
+          if (outsideX * outsideX + outsideZ * outsideZ < radius * radius) return true;
+          continue;
+        }
+
+        const r = collider.radius + radius;
         if (dx * dx + dz * dz < r * r) return true;
       }
       return false;
