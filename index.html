@@ -172,15 +172,13 @@
       opacity: .45;
     }
 
-    .run-btn {
+    .run-btn, .jump-btn {
       position: absolute;
       right: 26px;
-      bottom: calc(max(28px, env(safe-area-inset-bottom)) + 188px);
       width: 86px;
       height: 86px;
       border-radius: 50%;
       border: 4px solid rgba(255,255,255,.68);
-      background: linear-gradient(135deg, var(--mint), var(--cyan));
       color: #13303b;
       font-size: 18px;
       font-weight: 1000;
@@ -189,7 +187,16 @@
       place-items: center;
       user-select: none;
     }
+    .run-btn {
+      bottom: calc(max(28px, env(safe-area-inset-bottom)) + 188px);
+      background: linear-gradient(135deg, var(--mint), var(--cyan));
+    }
+    .jump-btn {
+      bottom: calc(max(28px, env(safe-area-inset-bottom)) + 286px);
+      background: linear-gradient(135deg, #fff08b, var(--sun));
+    }
     .run-btn.active { transform: translateY(3px) scale(.97); filter: brightness(1.15); }
+    .jump-btn.active { transform: translateY(3px) scale(.97); filter: brightness(1.12); }
 
     .start-card {
       position: fixed;
@@ -280,6 +287,7 @@
 
   <div class="controls" id="controls">
     <div class="joystick" id="moveJoy"><div class="stick" id="moveStick"></div><div class="label">MOVE</div></div>
+    <div class="jump-btn" id="jumpBtn">JUMP</div>
     <div class="run-btn" id="runBtn">RUN</div>
     <div class="look-zone" id="lookZone"><div class="look-label">SLIDE TO LOOK</div></div>
   </div>
@@ -293,6 +301,7 @@
         <div>🕹 MOVE stick: walk around</div>
         <div>👀 Slide on the right: look around</div>
         <div>⚡ Hold RUN: go faster</div>
+        <div>🐇 Tap JUMP / Space: hop over blockers</div>
         <div>🔥 Get close to a Sprooki to catch it</div>
       </div>
     </div>
@@ -315,6 +324,7 @@
     const moveStick = document.getElementById('moveStick');
     const lookZone = document.getElementById('lookZone');
     const runBtn = document.getElementById('runBtn');
+    const jumpBtn = document.getElementById('jumpBtn');
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x82d7ff);
@@ -341,17 +351,23 @@
       yaw: Math.PI,
       pitch: 0,
       radius: .42,
+      velY: 0,
+      grounded: true,
       stamina: 1
     };
+
+    const eyeHeight = 1.55;
+    const gravity = 18;
+    const jumpSpeed = 7.2;
 
     const input = {
       moveId: null,
       lookId: null,
       move: new THREE.Vector2(0, 0),
       run: false,
+      jumpQueued: false,
       keys: new Set()
     };
-
     let level = 1;
     let timeLeft = 60;
     let playing = false;
@@ -491,9 +507,11 @@
       clearWorld();
       addGround();
       worldSize = 18 + n * 4;
-      player.pos.set(0, 1.55, Math.min(8, worldSize - 6));
+      player.pos.set(0, eyeHeight, Math.min(8, worldSize - 6));
       player.yaw = Math.PI;
       player.pitch = 0;
+      player.velY = 0;
+      player.grounded = true;
       timeLeft = Math.max(35, 70 - n * 4);
       timerAccumulator = 0;
 
@@ -528,8 +546,9 @@
       flash.t = setTimeout(() => tip.classList.remove('show'), ms);
     }
 
-    function collidesXZ(pos, radius) {
+    function collidesXZ(pos, radius, options = {}) {
       if (Math.abs(pos.x) > worldSize - radius || Math.abs(pos.z) > worldSize - radius) return true;
+      if (options.ignoreObstacles) return false;
       for (const o of obstacles) {
         const collider = o.userData.collider || { type: 'circle', radius: o.userData.radius || 1 };
         const dx = pos.x - o.position.x;
@@ -548,18 +567,25 @@
       return false;
     }
 
-    function tryMove(entityPos, delta, radius) {
+    function tryMove(entityPos, delta, radius, options = {}) {
       const next = entityPos.clone().add(delta);
       const test = new THREE.Vector3(next.x, 0, next.z);
-      if (!collidesXZ(test, radius)) {
+      if (!collidesXZ(test, radius, options)) {
         entityPos.x = next.x; entityPos.z = next.z;
         return true;
       }
       const xOnly = entityPos.clone().add(new THREE.Vector3(delta.x, 0, 0));
-      if (!collidesXZ(new THREE.Vector3(xOnly.x, 0, xOnly.z), radius)) entityPos.x = xOnly.x;
+      if (!collidesXZ(new THREE.Vector3(xOnly.x, 0, xOnly.z), radius, options)) entityPos.x = xOnly.x;
       const zOnly = entityPos.clone().add(new THREE.Vector3(0, 0, delta.z));
-      if (!collidesXZ(new THREE.Vector3(zOnly.x, 0, zOnly.z), radius)) entityPos.z = zOnly.z;
+      if (!collidesXZ(new THREE.Vector3(zOnly.x, 0, zOnly.z), radius, options)) entityPos.z = zOnly.z;
       return false;
+    }
+
+    function requestJump() {
+      input.jumpQueued = true;
+      jumpBtn.classList.add('active');
+      clearTimeout(requestJump.t);
+      requestJump.t = setTimeout(() => jumpBtn.classList.remove('active'), 160);
     }
 
     function updatePlayer(dt) {
@@ -575,7 +601,22 @@
       const running = input.run || input.keys.has('ShiftLeft') || input.keys.has('ShiftRight');
       const speed = running ? 6.2 : 3.5;
       const delta = forward.multiplyScalar(my * speed * dt).add(right.multiplyScalar(mx * speed * dt));
-      tryMove(player.pos, delta, player.radius);
+      const canHopOverBlockers = player.pos.y > eyeHeight + .38;
+      tryMove(player.pos, delta, player.radius, { ignoreObstacles: canHopOverBlockers });
+
+      if (input.jumpQueued && player.grounded) {
+        player.velY = jumpSpeed;
+        player.grounded = false;
+      }
+      input.jumpQueued = false;
+
+      player.velY -= gravity * dt;
+      player.pos.y += player.velY * dt;
+      if (player.pos.y <= eyeHeight) {
+        player.pos.y = eyeHeight;
+        player.velY = 0;
+        player.grounded = true;
+      }
 
       camera.position.copy(player.pos);
       const look = new THREE.Vector3(
@@ -687,6 +728,8 @@
           setStickFromPoint(t.clientX, t.clientY);
         } else if (lookZone.contains(target) && input.lookId === null) {
           input.lookId = t.identifier;
+        } else if (jumpBtn.contains(target)) {
+          requestJump();
         } else if (runBtn.contains(target)) {
           input.run = true;
           runBtn.classList.add('active');
@@ -747,8 +790,15 @@
     lookZone.addEventListener('pointerup', () => { draggingLook = false; lastMouse = null; });
     runBtn.addEventListener('pointerdown', () => { input.run = true; runBtn.classList.add('active'); });
     runBtn.addEventListener('pointerup', () => { input.run = false; runBtn.classList.remove('active'); });
+    jumpBtn.addEventListener('pointerdown', requestJump);
 
-    addEventListener('keydown', e => input.keys.add(e.code));
+    addEventListener('keydown', e => {
+      input.keys.add(e.code);
+      if (e.code === 'Space' && !e.repeat) {
+        e.preventDefault();
+        requestJump();
+      }
+    });
     addEventListener('keyup', e => input.keys.delete(e.code));
     addEventListener('resize', () => {
       camera.aspect = innerWidth / innerHeight;
