@@ -189,25 +189,13 @@
       z-index: 3;
     }
 
-    .skip-btn {
-      position: absolute;
-      top: calc(max(12px, env(safe-area-inset-top)) + 66px);
-      right: 12px;
-      min-width: 92px;
-      height: 46px;
-      border-radius: 999px;
-      border: 3px solid rgba(255,255,255,.62);
-      background: linear-gradient(135deg, var(--violet), var(--coral));
+    .skip-retry-btn {
+      margin-top: 16px;
       color: white;
-      font-size: 16px;
-      font-weight: 1000;
-      box-shadow: 0 10px 24px rgba(0,0,0,.34), inset 0 -6px 0 rgba(0,0,0,.16);
-      display: grid;
-      place-items: center;
-      user-select: none;
-      z-index: 4;
+      background: linear-gradient(135deg, var(--violet), var(--coral));
+      box-shadow: 0 10px 0 #4a2d7f, 0 20px 28px rgba(0,0,0,.34);
     }
-    .skip-btn:active { transform: translateY(2px) scale(.98); filter: brightness(1.1); }
+    .skip-retry-btn[hidden] { display: none; }
     .run-btn {
       right: 26px;
       background: linear-gradient(135deg, var(--mint), var(--cyan));
@@ -308,7 +296,6 @@
 
   <div class="controls" id="controls">
     <div class="joystick" id="moveJoy"><div class="stick" id="moveStick"></div><div class="label">MOVE</div></div>
-    <div class="skip-btn" id="skipBtn">SKIP ⏭</div>
     <div class="jump-btn" id="jumpBtn">JUMP</div>
     <div class="run-btn" id="runBtn">RUN</div>
     <div class="look-zone" id="lookZone"><div class="look-label">SLIDE TO LOOK</div></div>
@@ -319,12 +306,12 @@
       <h1>Sprooki Chase</h1>
       <p class="subtitle">A kid-friendly 3D chase game. Catch every runaway Sprooki. Each level gets faster, bigger, and harder.</p>
       <button class="play-btn" id="playBtn">START CHASE!</button>
+      <button class="play-btn skip-retry-btn" id="skipRetryBtn" hidden>SKIP TO NEXT LEVEL ⏭</button>
       <div class="instructions">
         <div>🕹 MOVE stick: walk around</div>
         <div>👀 Slide on the right: look around</div>
         <div>⚡ Hold RUN: go faster</div>
         <div>🐇 Tap JUMP / Space: hop over blockers</div>
-        <div>⏭ Tap SKIP: go directly to the next level</div>
         <div>🔥 Get close to a Sprooki to catch it</div>
       </div>
     </div>
@@ -343,12 +330,12 @@
     const tip = document.getElementById('tip');
     const startCard = document.getElementById('startCard');
     const playBtn = document.getElementById('playBtn');
+    const skipRetryBtn = document.getElementById('skipRetryBtn');
     const moveJoy = document.getElementById('moveJoy');
     const moveStick = document.getElementById('moveStick');
     const lookZone = document.getElementById('lookZone');
     const runBtn = document.getElementById('runBtn');
     const jumpBtn = document.getElementById('jumpBtn');
-    const skipBtn = document.getElementById('skipBtn');
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x82d7ff);
@@ -396,6 +383,7 @@
     let timeLeft = 90;
     const timerSpeed = .55;
     let playing = false;
+    let pendingSkipLevel = 2;
     let last = performance.now();
     let sprunkis = [];
     let obstacles = [];
@@ -613,14 +601,11 @@
       requestJump.t = setTimeout(() => jumpBtn.classList.remove('active'), 160);
     }
 
-    function skipLevel() {
-      if (!playing) return;
-      const now = performance.now();
-      if (skipLevel.last && now - skipLevel.last < 350) return;
-      skipLevel.last = now;
-      level += 1;
-      setupLevel(level);
-      flash(`Skipped to Level ${level}! ⏭`, 1200);
+    function skipFromGameOver() {
+      if (playing) return;
+      const targetLevel = pendingSkipLevel;
+      startGame(targetLevel);
+      flash(`Skipped to Level ${targetLevel}! ⏭`, 1200);
     }
 
     function updatePlayer(dt) {
@@ -710,9 +695,13 @@
     }
 
     function gameOver() {
+      const failedLevel = level;
       playing = false;
+      pendingSkipLevel = failedLevel + 1;
       startCard.classList.remove('hidden');
-      playBtn.textContent = `TRY AGAIN — YOU REACHED LEVEL ${level}`;
+      playBtn.textContent = `TRY AGAIN — YOU REACHED LEVEL ${failedLevel}`;
+      skipRetryBtn.textContent = `SKIP TO LEVEL ${pendingSkipLevel} ⏭`;
+      skipRetryBtn.hidden = false;
       flash('Time is up! Run faster next time!', 2000);
       level = 1;
     }
@@ -763,8 +752,6 @@
           setStickFromPoint(t.clientX, t.clientY);
         } else if (lookZone.contains(target) && input.lookId === null) {
           input.lookId = t.identifier;
-        } else if (skipBtn.contains(target)) {
-          skipLevel();
         } else if (jumpBtn.contains(target)) {
           requestJump();
         } else if (runBtn.contains(target)) {
@@ -828,7 +815,6 @@
     runBtn.addEventListener('pointerdown', () => { input.run = true; runBtn.classList.add('active'); });
     runBtn.addEventListener('pointerup', () => { input.run = false; runBtn.classList.remove('active'); });
     jumpBtn.addEventListener('pointerdown', requestJump);
-    skipBtn.addEventListener('pointerdown', skipLevel);
 
     addEventListener('keydown', e => {
       input.keys.add(e.code);
@@ -845,21 +831,28 @@
       renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     });
 
-    function startGame() {
+    function startGame(startLevel = 1) {
       if (startCard.classList.contains('hidden') && playing) return;
       startCard.classList.add('hidden');
       playBtn.textContent = 'START CHASE!';
-      level = 1;
+      skipRetryBtn.hidden = true;
+      level = startLevel;
       setupLevel(level);
       playing = true;
       last = performance.now();
     }
 
-    playBtn.addEventListener('click', startGame);
+    playBtn.addEventListener('click', () => startGame(1));
     playBtn.addEventListener('pointerup', e => {
       e.preventDefault();
       e.stopPropagation();
-      startGame();
+      startGame(1);
+    });
+    skipRetryBtn.addEventListener('click', skipFromGameOver);
+    skipRetryBtn.addEventListener('pointerup', e => {
+      e.preventDefault();
+      e.stopPropagation();
+      skipFromGameOver();
     });
 
     addGround();
