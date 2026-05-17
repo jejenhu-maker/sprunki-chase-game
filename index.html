@@ -369,7 +369,8 @@
       keys: new Set()
     };
     let level = 1;
-    let timeLeft = 60;
+    let timeLeft = 90;
+    const timerSpeed = .55;
     let playing = false;
     let last = performance.now();
     let sprunkis = [];
@@ -512,7 +513,7 @@
       player.pitch = 0;
       player.velY = 0;
       player.grounded = true;
-      timeLeft = Math.max(35, 70 - n * 4);
+      timeLeft = Math.max(70, 110 - n * 3);
       timerAccumulator = 0;
 
       addBoundary(worldSize);
@@ -688,7 +689,7 @@
       if (playing) {
         updatePlayer(dt);
         updateSprunkis(dt);
-        timeLeft -= dt;
+        timeLeft -= dt * timerSpeed;
         if (timeLeft <= 0) gameOver();
       }
       renderer.render(scene, camera);
