@@ -174,7 +174,7 @@
 
     .run-btn, .jump-btn {
       position: absolute;
-      right: 26px;
+      bottom: calc(max(28px, env(safe-area-inset-bottom)) + 188px);
       width: 86px;
       height: 86px;
       border-radius: 50%;
@@ -186,13 +186,14 @@
       display: grid;
       place-items: center;
       user-select: none;
+      z-index: 3;
     }
     .run-btn {
-      bottom: calc(max(28px, env(safe-area-inset-bottom)) + 188px);
+      right: 26px;
       background: linear-gradient(135deg, var(--mint), var(--cyan));
     }
     .jump-btn {
-      bottom: calc(max(28px, env(safe-area-inset-bottom)) + 286px);
+      right: 122px;
       background: linear-gradient(135deg, #fff08b, var(--sun));
     }
     .run-btn.active { transform: translateY(3px) scale(.97); filter: brightness(1.15); }
